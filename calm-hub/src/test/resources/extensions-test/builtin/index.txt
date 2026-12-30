@@ -1,3 +1,0 @@
-# Built-in manifests for the tests, one id on each line
-
-builtin-views

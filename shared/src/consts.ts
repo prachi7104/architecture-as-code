@@ -1,1 +1,0 @@
-export const CALM_META_SCHEMA_DIRECTORY = __dirname + '/calm';

@@ -1,0 +1,82 @@
+name: Restricted project checks
+on:
+  push:
+    branches: [exp-calm-vscode-4295]
+permissions:
+  contents: read
+concurrency:
+  group: r1-calm-vscode-4295
+  cancel-in-progress: true
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 2
+          ref: 048bc424bf8baf7e019b2167252cfa4415853477
+          persist-credentials: false
+      - name: Verify checked-out source
+        shell: bash
+        run: test "$(git rev-parse HEAD)" = "048bc424bf8baf7e019b2167252cfa4415853477"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - shell: bash
+        run: npm ci && npm run test:vscode
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 2
+          ref: 048bc424bf8baf7e019b2167252cfa4415853477
+          persist-credentials: false
+      - name: Verify checked-out source
+        shell: bash
+        run: test "$(git rev-parse HEAD)" = "048bc424bf8baf7e019b2167252cfa4415853477"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - shell: bash
+        run: npm ci && npm run lint --workspace calm-plugins/vscode
+  types:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 2
+          ref: 048bc424bf8baf7e019b2167252cfa4415853477
+          persist-credentials: false
+      - name: Verify checked-out source
+        shell: bash
+        run: test "$(git rev-parse HEAD)" = "048bc424bf8baf7e019b2167252cfa4415853477"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - shell: bash
+        run: npm ci && npm run build:shared && npm run build --workspace calm-diagram && npm run typecheck --workspace calm-plugins/vscode
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 2
+          ref: 048bc424bf8baf7e019b2167252cfa4415853477
+          persist-credentials: false
+      - name: Verify checked-out source
+        shell: bash
+        run: test "$(git rev-parse HEAD)" = "048bc424bf8baf7e019b2167252cfa4415853477"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - shell: bash
+        run: npm ci && npm run package:vscode

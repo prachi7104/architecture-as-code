@@ -38,8 +38,10 @@ export async function resolveRequirement(
     const parts = isCanonicalControlUrl(ref) ? parseCanonicalControlUrl(ref) : parseControlCurie(ref);
     if (!parts) return failed('Unrecognized or invalid control reference');
 
-    // Local fallback: match by slug against scanned workspace controls.
-    const local = (await sources.localControls()).find((c) => c.id === parts.controlName);
+    // A workspace control has its domain in its reference. One with a Hub id came from the Hub.
+    const local = identity?.hubId
+        ? undefined
+        : (await sources.localControls()).find((c) => c.id === parts.controlName && c.domain === parts.domain);
     if (local) {
         const { controlId, name, description } = local;
         return parseRequirementSchema(await readJson(local.filePath), { controlId, name, description });

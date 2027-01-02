@@ -1,0 +1,94 @@
+name: Restricted project checks
+on:
+  push:
+    branches: [exp-calm-vscode-4288]
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 2
+          ref: 5e408e373b02feabdcc25da0acd08b65a0d62dda
+          persist-credentials: false
+      - run: test "$(git rev-parse HEAD)" = "5e408e373b02feabdcc25da0acd08b65a0d62dda"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run test:vscode
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 2
+          ref: 5e408e373b02feabdcc25da0acd08b65a0d62dda
+          persist-credentials: false
+      - run: test "$(git rev-parse HEAD)" = "5e408e373b02feabdcc25da0acd08b65a0d62dda"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run lint --workspace calm-plugins/vscode
+  types:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 2
+          ref: 5e408e373b02feabdcc25da0acd08b65a0d62dda
+          persist-credentials: false
+      - run: test "$(git rev-parse HEAD)" = "5e408e373b02feabdcc25da0acd08b65a0d62dda"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run build:shared && npm run build --workspace calm-diagram && npm run typecheck --workspace calm-plugins/vscode
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 2
+          ref: 5e408e373b02feabdcc25da0acd08b65a0d62dda
+          persist-credentials: false
+      - run: test "$(git rev-parse HEAD)" = "5e408e373b02feabdcc25da0acd08b65a0d62dda"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run package:vscode
+  old-code:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 2
+          ref: 5e408e373b02feabdcc25da0acd08b65a0d62dda
+          persist-credentials: false
+      - run: test "$(git rev-parse HEAD)" = "5e408e373b02feabdcc25da0acd08b65a0d62dda"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run build:shared && npm run build --workspace calm-diagram
+      - name: New tests must fail on the old source
+        shell: bash
+        run: |
+          git checkout HEAD^ -- calm-plugins/vscode/src/extension/services/requirement-resolver.ts
+          cd calm-plugins/vscode
+          if npx vitest run src/extension/services/requirement-resolver.test.ts 2>&1 | tee /tmp/old.txt; then echo "passed on old code"; exit 1; fi
+          grep -E "Tests .*failed" /tmp/old.txt

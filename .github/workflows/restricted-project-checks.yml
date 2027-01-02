@@ -1,0 +1,143 @@
+name: Restricted project checks
+on:
+  push:
+    branches: [exp-calm-vscode-4295-r2]
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 2
+          ref: f92b50c09b07d9c24f63e2a41b747e0b47623b38
+          persist-credentials: false
+      - run: test "$(git rev-parse HEAD)" = "f92b50c09b07d9c24f63e2a41b747e0b47623b38"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run test:vscode
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 2
+          ref: f92b50c09b07d9c24f63e2a41b747e0b47623b38
+          persist-credentials: false
+      - run: test "$(git rev-parse HEAD)" = "f92b50c09b07d9c24f63e2a41b747e0b47623b38"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run lint --workspace calm-plugins/vscode
+  types:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 2
+          ref: f92b50c09b07d9c24f63e2a41b747e0b47623b38
+          persist-credentials: false
+      - run: test "$(git rev-parse HEAD)" = "f92b50c09b07d9c24f63e2a41b747e0b47623b38"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run build:shared && npm run build --workspace calm-diagram && npm run typecheck --workspace calm-plugins/vscode
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 2
+          ref: f92b50c09b07d9c24f63e2a41b747e0b47623b38
+          persist-credentials: false
+      - run: test "$(git rev-parse HEAD)" = "f92b50c09b07d9c24f63e2a41b747e0b47623b38"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run package:vscode
+  old-code:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 2
+          ref: f92b50c09b07d9c24f63e2a41b747e0b47623b38
+          persist-credentials: false
+      - run: test "$(git rev-parse HEAD)" = "f92b50c09b07d9c24f63e2a41b747e0b47623b38"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run build:shared && npm run build --workspace calm-diagram
+      - name: New tests must fail on the old source
+        shell: bash
+        run: |
+          git checkout HEAD^ -- calm-plugins/vscode/src/extension/services/pattern-export.ts
+          cd calm-plugins/vscode
+          if npx vitest run src/extension/services/pattern-export.test.ts src/webview/panels/pattern-doc.test.ts 2>&1 | tee /tmp/old.txt; then echo "passed on old code"; exit 1; fi
+          grep -E "Tests .*failed" /tmp/old.txt
+  calm-validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 2
+          ref: f92b50c09b07d9c24f63e2a41b747e0b47623b38
+          persist-credentials: false
+      - run: test "$(git rev-parse HEAD)" = "f92b50c09b07d9c24f63e2a41b747e0b47623b38"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run build:cli
+      - name: Steps of the issue, old and new source
+        shell: bash
+        run: |
+          cat > /tmp/make.mjs <<'EOF'
+          import { writeFileSync, mkdirSync } from 'node:fs';
+          const { buildArchitecturePattern } = await import(process.argv[2]);
+          const out = process.argv[3]; mkdirSync(out, { recursive: true });
+          const node = (x) => ({ 'unique-id': 'n', 'node-type': 'service', name: 'N', description: 'd', ...x });
+          const docs = {
+            'no-relationships': { nodes: [node()], relationships: [] },
+            'empty-interfaces': { nodes: [node({ interfaces: [] })], relationships: [] },
+            'null-in-list': { nodes: [node({ metadata: [{ tags: ['a', null] }] })], relationships: [] },
+          };
+          for (const [k, d] of Object.entries(docs)) {
+            writeFileSync(`${out}/${k}.architecture.json`, JSON.stringify(d, null, 2));
+            writeFileSync(`${out}/${k}.pattern.json`, buildArchitecturePattern(d, k).json);
+          }
+          EOF
+          go() {
+            npx esbuild calm-plugins/vscode/src/extension/services/pattern-export.ts --bundle --format=esm --platform=node --outfile=/tmp/$1.mjs --log-level=error
+            node /tmp/make.mjs /tmp/$1.mjs /tmp/$1
+            for c in no-relationships empty-interfaces null-in-list; do
+              node cli/dist/index.js validate -p /tmp/$1/$c.pattern.json -a /tmp/$1/$c.architecture.json > /tmp/$1/$c.txt 2>&1; s=$?
+              echo "== $1 $c exit=$s"; tail -25 /tmp/$1/$c.txt
+              echo "$1 $c $s" >> /tmp/summary
+            done
+          }
+          set +e
+          go new
+          git checkout HEAD^ -- calm-plugins/vscode/src/extension/services/pattern-export.ts
+          go old
+          cat /tmp/summary
+          test "$(grep -c '^new .* 0$' /tmp/summary)" = 3 && test "$(grep -c '^old .* 0$' /tmp/summary)" = 0
